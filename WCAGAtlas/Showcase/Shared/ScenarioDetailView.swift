@@ -1,14 +1,17 @@
 //
-//  WCAG412DirectoryView.swift
+//  ScenarioDetailView.swift
 //  WCAGAtlas
 //
 //  Created by DQ_Akshay on 25/11/26.
 //
 
+
 import SwiftUI
 
 struct ScenarioDetailView: View {
-    let scenario: DemoScenario
+    let scenario: WCAGScenarioItem
+    var isEmbeddedInSplit: Bool = false
+
     @State private var isGoodMode = false
     @State private var liveSpeech = ""
 
@@ -18,7 +21,7 @@ struct ScenarioDetailView: View {
 
                 // 1. Header Card
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("WCAG 4.1.2 • \(scenario.category.rawValue)")
+                    Text("WCAG \(scenario.checkpointID.rawValue) • \(scenario.category)")
                         .font(.caption.bold())
                         .foregroundStyle(.secondary)
                     SeverityBadge(severity: scenario.severity)
@@ -42,6 +45,9 @@ struct ScenarioDetailView: View {
                     Text("✅ Accessible").tag(true)
                 }
                 .pickerStyle(.segmented)
+                .onChange(of: isGoodMode) { _, _ in
+                    liveSpeech = ""
+                }
 
                 // 3. Interactive Real-World App Stage
                 VStack(alignment: .leading, spacing: 10) {
@@ -49,22 +55,14 @@ struct ScenarioDetailView: View {
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
 
-                    Group {
-                        if scenario.id <= 18 {
-                            ScenarioBatch01(scenarioID: scenario.id, isGoodMode: isGoodMode, speech: $liveSpeech)
-                        } else {
-                            ScenarioBatch02(scenarioID: scenario.id, isGoodMode: isGoodMode, speech: $liveSpeech)
-                        }
-                    }
-                    .padding()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemBackground))
-                    .cornerRadius(14)
-                    .shadow(color: .black.opacity(0.06), radius: 8, x: 0, y: 2)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(isGoodMode ? Color.green.opacity(0.5) : Color.red.opacity(0.5), lineWidth: 1.5)
-                    )
+                    scenario.checkpointID.module.stageBuilder(scenario.id, isGoodMode, $liveSpeech)
+                        .padding()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(isGoodMode ? Color.green.opacity(0.5) : Color.red.opacity(0.5), lineWidth: 1.5)
+                        )
                 }
 
                 // 4. VoiceOver Speech Card
@@ -79,7 +77,6 @@ struct ScenarioDetailView: View {
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
 
-                    // Live: updates as you interact with the demo above
                     Text(liveSpeech.isEmpty ? (isGoodMode ? scenario.goodVoiceOver : scenario.badVoiceOver) : "“\(liveSpeech)”")
                         .font(.body.weight(.medium))
                         .contentTransition(.interpolate)
@@ -101,14 +98,13 @@ struct ScenarioDetailView: View {
                         .textSelection(.enabled)
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(.secondarySystemBackground))
-                        .cornerRadius(8)
+                        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
             .padding()
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(String(format: "Scenario %02d", scenario.id))
+        .navigationTitle(isEmbeddedInSplit ? "WCAG \(scenario.checkpointID.rawValue)" : String(format: "Scenario %02d", scenario.id))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -133,7 +129,9 @@ struct SeverityBadge: View {
 
 // MARK: - Scenario card
 struct ScenarioCard: View {
-    let scenario: DemoScenario
+    let scenario: WCAGScenarioItem
+    var isSelected: Bool = false
+
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -167,7 +165,7 @@ struct ScenarioCard: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right")
                     .font(.footnote.bold())
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(isSelected ? Color.accentColor : Color(.tertiaryLabel))
                     .padding(.top, 4)
             }
         }
@@ -176,10 +174,14 @@ struct ScenarioCard: View {
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(contrast == .increased ? Color.primary : .clear, lineWidth: 2)
+                .strokeBorder(
+                    contrast == .increased
+                        ? Color.primary
+                        : (isSelected ? Color.accentColor : .clear),
+                    lineWidth: (contrast == .increased || isSelected) ? 2 : 0
+                )
         )
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        // One focus stop for VoiceOver / Switch Control, with a clear spoken summary.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Scenario \(scenario.id). \(scenario.appTitle)")
         .accessibilityValue("Severity \(scenario.severity.rawValue). \(scenario.checkpoint)")
